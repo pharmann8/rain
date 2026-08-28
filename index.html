@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>the rain still does...</title>
+<style>
+  :root{
+    --paper: #e9e0c8;
+    --paper-dark: #ddd0ab;
+    --ink: #2a241b;
+    --ink-soft: #55503f;
+    --rain: #3a4149;
+    --rain-deep: #1b2027;
+    --ember: #c97b4a;
+    --ember-soft: #e0a06c;
+    --ember-hot: #ffcf8a;
+    --teal: #5f7a73;
+    --brass: #a9895f;
+    --candle-glow: 0;
+  }
+
+  *{box-sizing:border-box;}
+
+  html,body{
+    margin:0;
+    padding:0;
+    background:var(--rain-deep);
+    color:var(--paper);
+    font-family: 'Courier New', Courier, monospace;
+    overflow-x:hidden;
+    scroll-behavior:smooth;
+  }
+
+  .display{
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+  }
+
+  /* ============ global light flood from candle ============ */
+  #candle-flood{
+    position:fixed;
+    inset:0;
+    z-index:400;
+    pointer-events:none;
+    background: radial-gradient(circle at 50% 88%, rgba(255,207,138,0.9) 0%, rgba(255,170,90,0.5) 18%, rgba(120,70,30,0.12) 45%, transparent 70%);
+    opacity:0;
+    transition: opacity 1.4s ease;
+    mix-blend-mode: screen;
+  }
+  body.candle-lit #candle-flood{
+    opacity:1;
+    animation: floodFlicker 2.5s ease-in-out infinite;
+  }
+  @keyframes floodFlicker{
+    0%,100%{ opacity:0.95; }
+    30%{ opacity:0.8; }
+    50%{ opacity:1; }
+    72%{ opacity:0.85; }
+  }
+  body.candle-lit{
+    transition: background 1.4s ease;
+    background: #2a2115;
+  }
+
+  /* film grain overlay */
+  .grain{
+    pointer-events:none;
+    position:fixed;
+    inset:0;
+    z-index:500;
+    opacity:0.05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode:overlay;
+  }
+
+  .vignette{
+    pointer-events:none;
+    position:fixed;
+    inset:0;
+    z-index:399;
+    box-shadow: inset 0 0 200px 60px rgba(0,0,0,0.55);
+    transition: box-shadow 1.4s ease;
+  }
+  body.candle-lit .vignette{
+    box-shadow: inset 0 0 120px 20px rgba(0,0,0,0.25);
+  }
+
+  /* ambient rain layer behind everything */
+  #ambient-rain{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    overflow:hidden;
+  }
+  .drop{
+    position:absolute;
+    top:-5%;
+    width:1px;
+    background:linear-gradient(to bottom, transparent, rgba(200,210,220,0.35), transparent);
+    animation-name: fall;
+    animation-timing-function:linear;
+    animation-iteration-count:infinite;
+  }
+  @keyframes fall{
+    to{ transform:translateY(115vh); }
+  }
+
+  /* cursor ripple trail */
+  .ripple{
+    position:fixed;
+    z-index:450;
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    border:1px solid rgba(200,215,225,0.5);
+    pointer-events:none;
+    transform:translate(-50%,-50%);
+    animation: rippleOut 1s ease-out forwards;
+  }
+  @keyframes rippleOut{
+    to{ width:60px; height:60px; opacity:0; border-color:rgba(200,215,225,0); }
+  }
+
+  main{
+    position:relative;
+    z-index:1;
+    max-width:960px;
+    margin:0 auto;
+    padding:6vh 5vw 12vh;
+  }
+
+  section{
+    position:relative;
+  }
+
+  /* ============ HERO: full-bleed wipeable window ============ */
+  .hero-window{
+    position:relative;
+    max-width:720px;
+    margin: 4vh auto 1.5vh;
+    padding:22px;
+    background: linear-gradient(160deg, #6b5a3d, #40331f 60%, #2c2313);
+    border-radius:10px;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.55), inset 0 0 0 2px #8a7350;
+  }
+  .hero-window-frame{
+    position:relative;
+    border-radius:4px;
+    overflow:hidden;
+    border: 6px solid #2c2313;
+    background: #1a2126;
+  }
+  .window-cross{
+    position:absolute;
+    inset:0;
+    z-index:5;
+    pointer-events:none;
+  }
+  .window-cross::before, .window-cross::after{
+    content:'';
+    position:absolute;
+    background:#2c2313;
+  }
+  .window-cross::before{ left:calc(50% - 3px); top:0; bottom:0; width:6px; }
+  .window-cross::after{ top:calc(50% - 3px); left:0; right:0; height:6px; }
+
+  #windowCanvas{
+    display:block;
+    width:100%;
+    aspect-ratio: 1 / 1;
+    cursor: grab;
+    touch-action: none;
+  }
+  #windowCanvas:active{ cursor:grabbing; }
+
+  .window-caption{
+    text-align:center;
+    margin-top:14px;
+    font-size:0.72rem;
+    letter-spacing:0.12em;
+    color:#d8c9a3;
+    text-transform:uppercase;
+  }
+  .window-hint{
+    text-align:center;
+    font-size:0.68rem;
+    color:#a9895f;
+    margin-top:4px;
+    letter-spacing:0.05em;
+    opacity:0.8;
+  }
+
+  h1.title{
+    font-size: clamp(2.2rem, 7vw, 4rem);
+    text-align:center;
+    margin: 3vh 0 0.2em;
+    color: var(--paper);
+    letter-spacing:0.02em;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+  .subtitle{
+    text-align:center;
+    color:var(--ember-soft);
+    font-size:0.95rem;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    margin-bottom:1vh;
+    opacity:0.85;
+  }
+
+  .sign{
+    text-align:center;
+    margin: 2vh 0 3vh;
+  }
+  .sign span{
+    font-family: Georgia, serif;
+    font-style:italic;
+    font-size: clamp(1.6rem, 5vw, 2.6rem);
+    color: var(--ember-soft);
+    text-shadow: 0 0 8px rgba(201,123,74,0.7), 0 0 22px rgba(201,123,74,0.35);
+    animation: flicker 5s infinite;
+  }
+  @keyframes flicker{
+    0%,19%,21%,23%,80%,100%{ opacity:1; }
+    20%,22%,24%,25%{ opacity:0.4; }
+  }
+
+  /* ============ scroll cue ============ */
+  .scroll-cue{
+    text-align:center;
+    font-size:0.7rem;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color: var(--paper-dark);
+    opacity:0.5;
+    margin: 2vh 0 5vh;
+    animation: bob 2.4s ease-in-out infinite;
+  }
+  @keyframes bob{
+    0%,100%{ transform:translateY(0); }
+    50%{ transform:translateY(6px); }
+  }
+
+  /* ============ the confession line — traced text ============ */
+  .trace-wrap{
+    text-align:center;
+    margin: 8vh 0;
+    padding: 4vh 4vw;
+  }
+  .trace-wrap p.setup{
+    font-size:0.75rem;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color:var(--paper-dark);
+    opacity:0.55;
+    margin-bottom: 2vh;
+  }
+  .trace-line{
+    font-family: Georgia, serif;
+    font-style:italic;
+    font-size: clamp(1.5rem, 5.5vw, 2.6rem);
+    line-height:1.5;
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(233,224,200,0.35);
+    cursor:default;
+    user-select:none;
+  }
+  .trace-line span{
+    transition: color 0.15s, text-shadow 0.15s;
+  }
+  .trace-line span.hit{
+    color: var(--ember-hot);
+    text-shadow: 0 0 16px rgba(255,207,138,0.6);
+    -webkit-text-stroke: 0px;
+  }
+
+  /* ============ postcard notes ============ */
+  .postcards{
+    display:flex;
+    flex-direction:column;
+    gap:36px;
+    margin: 6vh 0;
+  }
+  .postcard{
+    background: var(--paper);
+    color: var(--ink);
+    padding: 28px 30px;
+    border-radius:2px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(0,0,0,0.05);
+    transform: rotate(var(--tilt,-1deg));
+    opacity:0;
+    translate: 0 30px;
+    transition: opacity 0.8s ease, translate 0.8s ease, transform 0.3s ease;
+    position:relative;
+  }
+  .postcard.visible{
+    opacity:1;
+    translate:0 0;
+  }
+  .postcard:hover{
+    transform: rotate(0deg) scale(1.015);
+  }
+  .postcard::before{
+    content:'';
+    position:absolute;
+    top:-10px; left:24px;
+    width:60px; height:20px;
+    background: rgba(169,137,95,0.5);
+    transform: rotate(-3deg);
+  }
+  .postcard p{
+    font-family: Georgia, serif;
+    font-size:1.05rem;
+    line-height:1.75;
+    margin:0;
+    color: var(--ink);
+  }
+  .postcard .stamp{
+    position:absolute;
+    top:14px; right:16px;
+    width:44px; height:54px;
+    border:2px dashed var(--teal);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:0.6rem;
+    color:var(--teal);
+    text-align:center;
+    line-height:1.1;
+    opacity:0.7;
+  }
+
+  /* ============ rain jar — click to catch drops ============ */
+  .jar-section{
+    text-align:center;
+    margin: 8vh 0;
+  }
+  .jar-hint{
+    font-size:0.72rem;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--paper-dark);
+    opacity:0.55;
+    margin-bottom:2vh;
+  }
+  .jar-game{
+    position:relative;
+    width:min(100%, 420px);
+    height:300px;
+    margin: 0 auto 1.5vh;
+    overflow:hidden;
+    cursor: grab;
+    touch-action: none;
+    border-bottom: 1px solid rgba(233,224,200,0.12);
+  }
+  .jar-game:active{ cursor:grabbing; }
+  .jar-game .catchable-drop{
+    position:absolute;
+    top:-24px;
+    width:10px;
+    height:22px;
+    border-radius:50% 50% 50% 50% / 65% 65% 40% 40%;
+    background: linear-gradient(180deg, rgba(200,220,225,0.85), rgba(95,122,115,0.75));
+    box-shadow: 0 0 6px rgba(200,220,225,0.35);
+    animation-name: dropFall;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+  @keyframes dropFall{
+    to{ transform: translateY(320px); }
+  }
+  .catch-pop{
+    position:absolute;
+    pointer-events:none;
+    font-family: Georgia, serif;
+    font-style:italic;
+    font-size:0.75rem;
+    color: var(--ember-soft);
+    animation: popUp 0.7s ease-out forwards;
+  }
+  @keyframes popUp{
+    0%{ opacity:1; transform:translateY(0); }
+    100%{ opacity:0; transform:translateY(-24px); }
+  }
+  .jar-score{
+    text-align:center;
+    font-size:0.7rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color: var(--paper-dark);
+    opacity:0.5;
+    margin-bottom: 1vh;
+  }
+  .jar-mover{
+    position:absolute;
+    bottom:0;
+    left:50%;
+    width:160px;
+    height:200px;
+    transform:translateX(-50%);
+    pointer-events:none;
+  }
+  .jar-wrap{
+    position:relative;
+    width:160px;
+    height:200px;
+    margin:0 auto;
+  }
+  .jar-body{
+    position:absolute;
+    bottom:0; left:50%;
+    transform:translateX(-50%);
+    width:140px;
+    height:170px;
+    border:3px solid rgba(233,224,200,0.5);
+    border-top:none;
+    border-radius:0 0 20px 20px;
+    overflow:hidden;
+    background: rgba(233,224,200,0.04);
+    backdrop-filter: blur(1px);
+  }
+  .jar-neck{
+    position:absolute;
+    top:0; left:50%;
+    transform:translateX(-50%);
+    width:60px;
+    height:16px;
+    border:3px solid rgba(233,224,200,0.5);
+    border-bottom:none;
+    border-radius:6px 6px 0 0;
+  }
+  .jar-water{
+    position:absolute;
+    bottom:0; left:0; right:0;
+    height:0%;
+    background: linear-gradient(180deg, rgba(95,122,115,0.55), rgba(58,65,73,0.75));
+    transition: height 0.4s ease;
+  }
+  .jar-water::before{
+    content:'';
+    position:absolute;
+    top:-4px; left:0; right:0; height:4px;
+    background: rgba(180,200,205,0.4);
+  }
+  .jar-count{
+    margin-top:14px;
+    font-size:0.85rem;
+    color: var(--paper-dark);
+    letter-spacing:0.05em;
+  }
+  .catch-btn{
+    margin-top:12px;
+    background:none;
+    border:1px solid rgba(233,224,200,0.4);
+    color: var(--paper);
+    font-family:inherit;
+    font-size:0.75rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    padding:10px 20px;
+    border-radius:20px;
+    cursor:pointer;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .catch-btn:hover{
+    background: rgba(233,224,200,0.08);
+    border-color: var(--ember-soft);
+  }
+  .jar-msg{
+    margin-top:16px;
+    font-family: Georgia, serif;
+    font-style:italic;
+    font-size:0.95rem;
+    color: var(--ember-soft);
+    min-height:1.4em;
+    opacity:0;
+    transition: opacity 0.5s;
+  }
+  .jar-msg.show{ opacity:1; }
+
+  /* ============ cassette player ============ */
+  .player{
+    margin: 8vh auto 4vh;
+    max-width:520px;
+    background: linear-gradient(150deg, #d8cba6, #b9a877);
+    border-radius:14px;
+    padding:22px 24px;
+    box-shadow: 0 25px 50px rgba(0,0,0,0.45), inset 0 0 0 2px rgba(255,255,255,0.15);
+    color: var(--ink);
+    position:relative;
+  }
+  .player-label{
+    font-family: Georgia, serif;
+    font-style:italic;
+    text-align:center;
+    font-size:1.1rem;
+    margin-bottom:14px;
+    color:#4a3c22;
+  }
+  .cassette-window{
+    background: #201c14;
+    border-radius:8px;
+    padding:18px;
+    display:flex;
+    align-items:center;
+    justify-content:space-around;
+    box-shadow: inset 0 4px 12px rgba(0,0,0,0.6);
+  }
+  .reel{
+    width:64px; height:64px;
+    border-radius:50%;
+    background: radial-gradient(circle, #3a3226 0%, #1c1810 60%, #0f0d08 100%);
+    position:relative;
+    box-shadow: 0 0 0 3px #58493088;
+  }
+  .reel::before{
+    content:'';
+    position:absolute;
+    inset:22px;
+    border-radius:50%;
+    background: #cbb887;
+  }
+  .reel::after{
+    content:'';
+    position:absolute;
+    top:50%; left:50%;
+    width:80%; height:2px;
+    background: repeating-linear-gradient(90deg, #6e5c3d 0 4px, transparent 4px 8px);
+    transform: translate(-50%,-50%);
+  }
+  .reel.spin{
+    animation: spin 2.2s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  .tape-line{
+    width:60px;
+    height:2px;
+    background: #4a3f2c;
+  }
+
+  .controls{
+    display:flex;
+    justify-content:center;
+    gap:14px;
+    margin-top:18px;
+    flex-wrap:wrap;
+  }
+  .ctrl-btn{
+    background: #4a3c22;
+    color:#e9e0c8;
+    border:none;
+    width:46px; height:38px;
+    border-radius:5px;
+    font-family:inherit;
+    font-size:0.95rem;
+    cursor:pointer;
+    box-shadow: 0 3px 0 #2c2313, 0 6px 10px rgba(0,0,0,0.3);
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .ctrl-btn:active{
+    transform: translateY(3px);
+    box-shadow: 0 0 0 #2c2313, 0 2px 4px rgba(0,0,0,0.3);
+  }
+  .now-playing{
+    text-align:center;
+    margin-top:12px;
+    font-size:0.8rem;
+    letter-spacing:0.08em;
+    color:#5a4c30;
+    min-height:1.2em;
+  }
+  .volume-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    margin-top:14px;
+  }
+  .volume-row label{
+    font-size:0.7rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:#5a4c30;
+  }
+  .volume-row input[type=range]{
+    width:140px;
+    accent-color:#8a5a2e;
+  }
+
+  .eq{
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+    gap:4px;
+    height:26px;
+    margin-top:10px;
+  }
+  .eq i{
+    width:4px;
+    background: var(--ember);
+    height:20%;
+    border-radius:2px;
+    animation: bounce 1.1s ease-in-out infinite;
+    animation-play-state: paused;
+  }
+  .eq.on i{ animation-play-state: running; }
+  .eq i:nth-child(1){ animation-delay:0s; }
+  .eq i:nth-child(2){ animation-delay:0.15s; }
+  .eq i:nth-child(3){ animation-delay:0.3s; }
+  .eq i:nth-child(4){ animation-delay:0.45s; }
+  .eq i:nth-child(5){ animation-delay:0.2s; }
+  @keyframes bounce{
+    0%,100%{ height:15%; }
+    50%{ height:90%; }
+  }
+
+  /* ============ record player / mood dial ============ */
+  .mood-section{
+    text-align:center;
+    margin: 8vh 0;
+  }
+  .mood-hint{
+    font-size:0.72rem;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--paper-dark);
+    opacity:0.55;
+    margin-bottom:3vh;
+  }
+  .mood-dial{
+    display:flex;
+    justify-content:center;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+  .mood-btn{
+    background: rgba(233,224,200,0.06);
+    border:1px solid rgba(233,224,200,0.25);
+    color: var(--paper);
+    font-family: Georgia, serif;
+    font-style:italic;
+    font-size:0.9rem;
+    padding:12px 22px;
+    border-radius:24px;
+    cursor:pointer;
+    transition: all 0.25s;
+  }
+  .mood-btn:hover{
+    border-color: var(--ember-soft);
+    background: rgba(201,123,74,0.12);
+  }
+  .mood-btn.active{
+    background: var(--ember);
+    border-color: var(--ember);
+    color: var(--rain-deep);
+  }
+  .mood-readout{
+    margin-top:3vh;
+    font-family: Georgia, serif;
+    font-style:italic;
+    font-size:1.15rem;
+    color: var(--ember-soft);
+    min-height:1.6em;
+    opacity:0;
+    transition: opacity 0.6s;
+  }
+  .mood-readout.show{ opacity:1; }
+
+  /* ============ candle ============ */
+  .candle-area{
+    text-align:center;
+    margin: 9vh 0 4vh;
+    position:relative;
+    z-index:410;
+  }
+  .candle-area p.hint{
+    font-size:0.75rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color: var(--paper-dark);
+    opacity:0.6;
+    margin-bottom:16px;
+  }
+  .candle{
+    width:34px;
+    height:90px;
+    background: linear-gradient(180deg, #f2e6c9, #d9c396);
+    margin:0 auto;
+    border-radius:4px 4px 2px 2px;
+    position:relative;
+    cursor:pointer;
+    box-shadow: inset -4px 0 8px rgba(0,0,0,0.15);
+    transition: box-shadow 1.4s ease;
+  }
+  .wick{
+    position:absolute;
+    top:-8px; left:50%;
+    width:2px; height:10px;
+    background:#3a3226;
+    transform:translateX(-50%);
+  }
+  .flame{
+    position:absolute;
+    top:-32px; left:50%;
+    width:14px; height:26px;
+    transform:translateX(-50%);
+    background: radial-gradient(ellipse at 50% 70%, #fff3c4 0%, var(--ember) 55%, transparent 75%);
+    border-radius:50% 50% 50% 50% / 65% 65% 35% 35%;
+    opacity:0;
+    transition: opacity 0.3s;
+    filter: blur(0.3px);
+    animation: flicker-flame 0.5s ease-in-out infinite alternate;
+  }
+  .candle.lit .flame{ opacity:1; }
+  .candle.lit{
+    box-shadow: inset -4px 0 8px rgba(0,0,0,0.15), 0 0 60px 20px rgba(255,207,138,0.5);
+  }
+  @keyframes flicker-flame{
+    0%{ transform: translateX(-50%) scale(1) rotate(-1deg); }
+    100%{ transform: translateX(-48%) scale(1.06) rotate(2deg); }
+  }
+  .candle-caption{
+    margin-top:14px;
+    font-size:0.8rem;
+    color: var(--paper-dark);
+    opacity:0;
+    transition: opacity 0.5s;
+    font-family: Georgia, serif;
+    font-style:italic;
+  }
+  .candle.lit ~ .candle-caption{ opacity:0.85; }
+
+  /* ============ closing note ============ */
+  .closing{
+    text-align:center;
+    margin: 9vh 0 3vh;
+    font-family: Georgia, serif;
+    font-style: italic;
+    font-size:1.3rem;
+    color: var(--paper);
+    opacity:0.9;
+    line-height:1.8;
+  }
+  .closing .name{
+    display:block;
+    margin-top:0.6em;
+    font-size:1.6rem;
+    color: var(--ember-soft);
+  }
+  .closing .rain-line{
+    display:block;
+    margin-top:1.2em;
+    font-size:1rem;
+    color: var(--paper-dark);
+    opacity:0.85;
+  }
+
+  footer{
+    text-align:center;
+    font-size:0.7rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color: var(--paper-dark);
+    opacity:0.4;
+    padding-bottom:4vh;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001s !important; animation-iteration-count:1 !important; }
+  }
+
+  ::selection{
+    background: var(--ember);
+    color: var(--rain-deep);
+  }
+</style>
+</head>
+<body>
+
+<div id="ambient-rain"></div>
+<div id="candle-flood"></div>
+<div class="grain"></div>
+<div class="vignette"></div>
+
+<main>
+
+  <section class="hero">
+    <div class="hero-window">
+      <div class="hero-window-frame">
+        <canvas id="windowCanvas"></canvas>
+        <div class="window-cross"></div>
+      </div>
+      <div class="window-caption">wipe the glass, 7:40 pm</div>
+      <div class="window-hint">drag across it — it fogs up again if you look away</div>
+    </div>
+
+    <h1 class="title display">
+
+the rain still does remind me of you</h1>
+    <p class="subtitle">no occasion. just weather, and a name it keeps circling back to.</p>
+
+    <div class="sign"><span>for you</span></div>
+
+    <div class="scroll-cue">↓ keep going ↓</div>
+  </section>
+
+  <section class="postcards" id="postcards">
+    <div class="postcard" style="--tilt:-2deg;">
+      
+      <p>No real reason for any of this. It just started raining and I thought of you, so here we are.</p>
+    </div>
+    <div class="postcard" style="--tilt:1.5deg;">
+      
+      <p>If it's still not corny enough for you: rain does this annoying thing where it reminds me of you every single time. Rude, honestly.</p>
+    </div>
+    <div class="postcard" style="--tilt:-1deg;">
+      
+      <p>Nothing deep here. Just a window, a jar for the rain, some tape hiss, and a candle. Consider it sent, no return address needed.</p>
+    </div>
+  </section>
+
+  <section class="jar-section">
+    <p class="jar-hint">catch a little of it</p>
+    <p class="jar-score">drag the jar to catch the drops</p>
+    <div class="jar-game" id="jarGame">
+      <div class="jar-mover" id="jarMover">
+        <div class="jar-wrap">
+          <div class="jar-neck"></div>
+          <div class="jar-body">
+            <div class="jar-water" id="jarWater"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="jar-count" id="jarCount">0 drops caught</div>
+    <div class="jar-msg" id="jarMsg"></div>
+  </section>
+
+  <section class="player">
+    <div class="player-label display">Press play. Let it run in the background of whatever you're doing next. Consider it sent.</div>
+    <div class="cassette-window">
+      <div class="reel" id="reelL"></div>
+      <div class="tape-line"></div>
+      <div class="reel" id="reelR"></div>
+    </div>
+    <div class="eq" id="eq">
+      <i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <div class="controls">
+      <button class="ctrl-btn" id="playBtn" title="play">▶</button>
+      <button class="ctrl-btn" id="pauseBtn" title="pause">❚❚</button>
+      <button class="ctrl-btn" id="rewindBtn" title="rewind">◀◀</button>
+    </div>
+    <div class="volume-row">
+      <label for="volSlider">volume</label>
+      <input type="range" id="volSlider" min="0" max="100" value="45">
+    </div>
+    <div class="now-playing" id="nowPlaying">tape stopped</div>
+  </section>
+
+  <section class="candle-area">
+    <p class="hint">tap the candle</p>
+    <div class="candle" id="candle">
+      <div class="wick"></div>
+      <div class="flame"></div>
+    </div>
+    <div class="candle-caption">there. bright enough to fill the whole room now.</div>
+  </section>
+
+  <section class="closing">
+    however you found this,
+    <span class="name">it's yours, Sabiha.</span>
+    <span class="rain-line">and if it's raining wherever you are — well. you know why that is.</span>
+  </section>
+
+  <footer>made on a rainy evening | with Love</footer>
+
+</main>
+
+<script>
+  // ================= ambient rain =================
+  const ambient = document.getElementById('ambient-rain');
+  const DROP_COUNT = 100;
+  for(let i=0;i<DROP_COUNT;i++){
+    const d = document.createElement('div');
+    d.className = 'drop';
+    const left = Math.random()*100;
+    const height = 40 + Math.random()*120;
+    const duration = 0.6 + Math.random()*1.1;
+    const delay = Math.random()*3;
+    d.style.left = left + 'vw';
+    d.style.height = height + 'px';
+    d.style.animationDuration = duration + 's';
+    d.style.animationDelay = delay + 's';
+    d.style.opacity = (0.15 + Math.random()*0.5).toFixed(2);
+    ambient.appendChild(d);
+  }
+
+  // cursor ripple trail (subtle, throttled)
+  let lastRipple = 0;
+  window.addEventListener('mousemove', (e) => {
+    const now = Date.now();
+    if(now - lastRipple < 90) return;
+    lastRipple = now;
+    const r = document.createElement('div');
+    r.className = 'ripple';
+    r.style.left = e.clientX + 'px';
+    r.style.top = e.clientY + 'px';
+    document.body.appendChild(r);
+    setTimeout(() => r.remove(), 1000);
+  });
+
+  // ================= HERO WINDOW: canvas-based single-swipe wipe with re-fog =================
+  (function(){
+    const canvas = document.getElementById('windowCanvas');
+    const ctx = canvas.getContext('2d');
+    let W, H, dpr;
+
+    function resize(){
+      dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      W = rect.width;
+      H = rect.height;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      initFog();
+    }
+
+    // fog "amount" grid — 1 = fully fogged, 0 = fully clear
+    let cols, rows, cell;
+    let fog = [];
+
+    function initFog(){
+      cell = 10;
+      cols = Math.ceil(W / cell);
+      rows = Math.ceil(H / cell);
+      fog = new Array(cols * rows).fill(1);
+    }
+
+    function roomGradient(){
+      const g = ctx.createRadialGradient(W*0.65, H*0.7, 10, W*0.5, H*0.5, W*0.9);
+      g.addColorStop(0, 'rgba(255,190,120,0.65)');
+      g.addColorStop(0.35, 'rgba(160,110,60,0.5)');
+      g.addColorStop(1, 'rgba(30,24,15,0.95)');
+      return g;
+    }
+
+    // rain streaks data
+    let streaks = [];
+    function initStreaks(){
+      streaks = [];
+      const n = 26;
+      for(let i=0;i<n;i++){
+        streaks.push({
+          x: Math.random()*W,
+          y: Math.random()*H - H,
+          len: 30 + Math.random()*70,
+          speed: 60 + Math.random()*90,
+          w: 1 + Math.random()*1.2,
+          alpha: 0.15 + Math.random()*0.35
+        });
+      }
+    }
+
+    let last = performance.now();
+    function loop(now){
+      const dt = Math.min((now-last)/1000, 0.05);
+      last = now;
+
+      ctx.clearRect(0,0,W,H);
+
+      // base room scene
+      ctx.fillStyle = roomGradient();
+      ctx.fillRect(0,0,W,H);
+
+      // subtle warm flicker
+      ctx.fillStyle = 'rgba(255,180,100,' + (0.02 + Math.sin(now/400)*0.01) + ')';
+      ctx.fillRect(0,0,W,H);
+
+      // draw fog overlay per cell
+      for(let r=0;r<rows;r++){
+        for(let c=0;c<cols;c++){
+          const idx = r*cols+c;
+          const amt = fog[idx];
+          if(amt > 0.02){
+            ctx.fillStyle = `rgba(150,168,175,${0.55*amt})`;
+            ctx.fillRect(c*cell, r*cell, cell+1, cell+1);
+          }
+          // slow re-fog over time
+          if(fog[idx] < 1){
+            fog[idx] = Math.min(1, fog[idx] + dt*0.045);
+          }
+        }
+      }
+
+      // rain streaks drawn on top (both on fogged and clear areas)
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      streaks.forEach(s => {
+        s.y += s.speed*dt;
+        if(s.y > H) { s.y = -s.len; s.x = Math.random()*W; }
+        ctx.beginPath();
+        ctx.lineWidth = s.w;
+        ctx.strokeStyle = `rgba(255,255,255,${s.alpha})`;
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x, s.y + s.len);
+        ctx.stroke();
+      });
+
+      requestAnimationFrame(loop);
+    }
+
+    function wipeAt(cx, cy, radius){
+      const c0 = Math.max(0, Math.floor((cx-radius)/cell));
+      const c1 = Math.min(cols-1, Math.floor((cx+radius)/cell));
+      const r0 = Math.max(0, Math.floor((cy-radius)/cell));
+      const r1 = Math.min(rows-1, Math.floor((cy+radius)/cell));
+      for(let r=r0;r<=r1;r++){
+        for(let c=c0;c<=c1;c++){
+          const dx = (c*cell+cell/2) - cx;
+          const dy = (r*cell+cell/2) - cy;
+          const dist = Math.sqrt(dx*dx+dy*dy);
+          if(dist <= radius){
+            const idx = r*cols+c;
+            const falloff = 1 - (dist/radius)*0.5;
+            fog[idx] = Math.max(0, fog[idx] - 0.9*falloff);
+          }
+        }
+      }
+    }
+
+    let pointerDown = false;
+    let lastPos = null;
+
+    function getPos(e){
+      const rect = canvas.getBoundingClientRect();
+      const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+      const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+      return {x:cx, y:cy};
+    }
+
+    function handleMove(e){
+      if(!pointerDown) return;
+      const pos = getPos(e);
+      if(lastPos){
+        // interpolate along the drag path for a continuous swipe
+        const dx = pos.x - lastPos.x;
+        const dy = pos.y - lastPos.y;
+        const dist = Math.sqrt(dx*dx+dy*dy);
+        const steps = Math.max(1, Math.floor(dist/6));
+        for(let i=0;i<=steps;i++){
+          const ix = lastPos.x + dx*(i/steps);
+          const iy = lastPos.y + dy*(i/steps);
+          wipeAt(ix, iy, 38);
+        }
+      } else {
+        wipeAt(pos.x, pos.y, 38);
+      }
+      lastPos = pos;
+      e.preventDefault();
+    }
+
+    canvas.addEventListener('mousedown', e => { pointerDown = true; lastPos=null; handleMove(e); });
+    window.addEventListener('mouseup', () => { pointerDown = false; lastPos=null; });
+    canvas.addEventListener('mousemove', handleMove);
+
+    canvas.addEventListener('touchstart', e => { pointerDown = true; lastPos=null; handleMove(e); }, {passive:false});
+    canvas.addEventListener('touchend', () => { pointerDown = false; lastPos=null; });
+    canvas.addEventListener('touchmove', handleMove, {passive:false});
+
+    window.addEventListener('resize', resize);
+    resize();
+    initStreaks();
+    requestAnimationFrame(loop);
+  })();
+
+  // ================= postcard reveal on scroll =================
+  const cards = document.querySelectorAll('.postcard');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){
+        entry.target.classList.add('visible');
+      }
+    });
+  }, {threshold:0.2});
+  cards.forEach(c => io.observe(c));
+
+  // ================= rain jar: drag the jar to catch drops =================
+  (function(){
+    const game = document.getElementById('jarGame');
+    const mover = document.getElementById('jarMover');
+    const jarWater = document.getElementById('jarWater');
+    const jarCount = document.getElementById('jarCount');
+    const jarMsg = document.getElementById('jarMsg');
+    let drops = 0;
+    let full = false;
+    let jarX = 0.5; // 0..1 across the play area, center by default
+    const jarWidthPx = 160;
+
+    const messages = [
+      "one drop. not sure why i'm doing this, but okay.",
+      "one more in. this jar is doing a lot of emotional labor right now.",
+      "half full. still blaming the rain for this, not myself.",
+      "almost there. this was never really about the water.",
+      "jar's full. rain's still going though, so, your move."
+    ];
+
+    function positionJar(){
+      const gw = game.clientWidth;
+      const half = jarWidthPx/2;
+      const minX = half;
+      const maxX = gw - half;
+      const clamped = Math.max(minX, Math.min(maxX, jarX*gw));
+      mover.style.left = clamped + 'px';
+      mover.style.transform = 'translateX(-50%)';
+      return clamped;
+    }
+
+    function updateJar(){
+      const pct = Math.min(100, drops*12);
+      jarWater.style.height = pct + '%';
+      jarCount.textContent = drops + (drops===1 ? ' drop caught' : ' drops caught');
+      const msgIdx = Math.min(messages.length-1, Math.floor(drops/2));
+      jarMsg.textContent = messages[msgIdx];
+      jarMsg.classList.add('show');
+      if(pct >= 100 && !full){
+        full = true;
+      }
+    }
+
+    // ---- dragging the jar ----
+    let dragging = false;
+
+    function setJarFromClientX(clientX){
+      const rect = game.getBoundingClientRect();
+      jarX = (clientX - rect.left) / rect.width;
+      jarX = Math.max(0, Math.min(1, jarX));
+      positionJar();
+    }
+
+    game.addEventListener('mousedown', e => { dragging = true; setJarFromClientX(e.clientX); });
+    window.addEventListener('mouseup', () => dragging = false);
+    window.addEventListener('mousemove', e => { if(dragging) setJarFromClientX(e.clientX); });
+
+    game.addEventListener('touchstart', e => {
+      dragging = true;
+      setJarFromClientX(e.touches[0].clientX);
+    }, {passive:true});
+    game.addEventListener('touchmove', e => {
+      if(dragging) setJarFromClientX(e.touches[0].clientX);
+      e.preventDefault();
+    }, {passive:false});
+    game.addEventListener('touchend', () => dragging = false);
+
+    window.addEventListener('resize', positionJar);
+    positionJar();
+
+    // ---- spawning + falling drops, checked against jar position on each frame ----
+    const activeDrops = [];
+
+    function spawnDrop(){
+      if(full) return;
+      const d = document.createElement('div');
+      d.className = 'catchable-drop';
+      const gw = game.clientWidth;
+      const x = 10 + Math.random()*(gw-20);
+      d.style.left = x + 'px';
+      const duration = 2.6 + Math.random()*1.8;
+      d.style.animationDuration = duration + 's';
+      game.appendChild(d);
+
+      const record = {
+        el: d,
+        x: x,
+        startTime: performance.now(),
+        duration: duration*1000,
+        caught: false
+      };
+      activeDrops.push(record);
+
+      d.addEventListener('animationend', () => {
+        if(!record.caught){
+          d.remove();
+          const idx = activeDrops.indexOf(record);
+          if(idx>-1) activeDrops.splice(idx,1);
+        }
+      });
+    }
+
+    function catchDrop(record){
+      record.caught = true;
+      drops++;
+      updateJar();
+      const rect = record.el.getBoundingClientRect();
+      const gameRect = game.getBoundingClientRect();
+      const pop = document.createElement('div');
+      pop.className = 'catch-pop';
+      pop.textContent = '+1';
+      pop.style.left = (rect.left - gameRect.left) + 'px';
+      pop.style.top = (rect.top - gameRect.top) + 'px';
+      game.appendChild(pop);
+      setTimeout(() => pop.remove(), 700);
+      record.el.remove();
+      const idx = activeDrops.indexOf(record);
+      if(idx>-1) activeDrops.splice(idx,1);
+    }
+
+    function checkCollisions(){
+      if(!full && activeDrops.length){
+        const gameHeight = game.clientHeight;
+        const jarLeft = positionJar() - jarWidthPx/2 + 20; // narrow the catch zone to roughly the jar body
+        const jarRight = jarLeft + (jarWidthPx - 40);
+        const jarTopZone = gameHeight - 60; // catch when drop nears the jar mouth
+
+        activeDrops.slice().forEach(record => {
+          const elapsed = performance.now() - record.startTime;
+          const progress = Math.min(1, elapsed / record.duration);
+          const dropY = progress * 320; // matches dropFall keyframe distance
+          if(dropY >= jarTopZone && dropY <= gameHeight){
+            if(record.x >= jarLeft && record.x <= jarRight){
+              catchDrop(record);
+            }
+          }
+        });
+      }
+      requestAnimationFrame(checkCollisions);
+    }
+    requestAnimationFrame(checkCollisions);
+
+    let spawnTimer = setInterval(() => {
+      if(!full) spawnDrop();
+    }, 750);
+  })();
+
+  // ================= cassette player (WebAudio rain, no external files) =================
+  const reelL = document.getElementById('reelL');
+  const reelR = document.getElementById('reelR');
+  const eq = document.getElementById('eq');
+  const nowPlaying = document.getElementById('nowPlaying');
+  const playBtn = document.getElementById('playBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const rewindBtn = document.getElementById('rewindBtn');
+  const volSlider = document.getElementById('volSlider');
+
+  let audioCtx = null;
+  let rainNoiseNode = null;
+  let rainGain = null;
+  let isPlaying = false;
+  let targetVolume = 0.45;
+
+  function buildRainNoise(ctx){
+    const bufferSize = 2 * ctx.sampleRate;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let lastOut = 0;
+    for(let i=0;i<bufferSize;i++){
+      const white = Math.random()*2 - 1;
+      lastOut = (lastOut + (0.02 * white)) / 1.02;
+      data[i] = lastOut * 4.5;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 3200;
+    filter.Q.value = 0.6;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    return {src, gain};
+  }
+
+  function startTape(){
+    if(!audioCtx){
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const rn = buildRainNoise(audioCtx);
+      rainNoiseNode = rn.src;
+      rainGain = rn.gain;
+      rainNoiseNode.start();
+    }
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    rainGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    rainGain.gain.linearRampToValueAtTime(targetVolume*0.3, audioCtx.currentTime + 0.8);
+
+    isPlaying = true;
+    reelL.classList.add('spin');
+    reelR.classList.add('spin');
+    eq.classList.add('on');
+    nowPlaying.textContent = 'now playing — soft rain, side a';
+  }
+
+  function pauseTape(){
+    isPlaying = false;
+    reelL.classList.remove('spin');
+    reelR.classList.remove('spin');
+    eq.classList.remove('on');
+    nowPlaying.textContent = 'paused';
+    if(rainGain && audioCtx){
+      rainGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      rainGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
+    }
+  }
+
+  function rewindTape(){
+    nowPlaying.textContent = 'rewinding…';
+    reelL.style.animationDirection = 'reverse';
+    reelR.style.animationDirection = 'reverse';
+    if(!isPlaying){
+      reelL.classList.add('spin');
+      reelR.classList.add('spin');
+    }
+    setTimeout(() => {
+      reelL.style.animationDirection = 'normal';
+      reelR.style.animationDirection = 'normal';
+      if(!isPlaying){
+        reelL.classList.remove('spin');
+        reelR.classList.remove('spin');
+        nowPlaying.textContent = 'tape stopped';
+      } else {
+        nowPlaying.textContent = 'now playing — soft rain, side a';
+      }
+    }, 900);
+  }
+
+  playBtn.addEventListener('click', startTape);
+  pauseBtn.addEventListener('click', pauseTape);
+  rewindBtn.addEventListener('click', rewindTape);
+  volSlider.addEventListener('input', () => {
+    targetVolume = volSlider.value/100;
+    if(isPlaying && rainGain && audioCtx){
+      rainGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      rainGain.gain.linearRampToValueAtTime(targetVolume*0.3, audioCtx.currentTime + 0.15);
+    }
+  });
+
+  // ================= candle: floods the whole page =================
+  const candle = document.getElementById('candle');
+  candle.addEventListener('click', () => {
+    const lit = candle.classList.toggle('lit');
+    document.body.classList.toggle('candle-lit', lit);
+  });
+
+</script>
+
+</body>
+</html>
